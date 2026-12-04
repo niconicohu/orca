@@ -180,7 +180,16 @@ export const MobileSessionSidebarTabs = memo(function MobileSessionSidebarTabs({
           mark={<MobileSessionTabMark row={row} size={SIDEBAR_MARK_SIZE - 2} />}
         />
         <SidebarRowText
-          title={isForkedChatTab(row.tab) ? <MobileForkMarkedName name={row.title} /> : row.title}
+          title={
+            isForkedChatTab(row.tab) ? (
+              <MobileForkMarkedName
+                name={row.title}
+                sideChat={row.tab.type === 'agent-session' && row.tab.sideChat}
+              />
+            ) : (
+              row.title
+            )
+          }
           unread={row.unread}
         >
           {/* Only a waiting agent gets a second line: what it asks. */}

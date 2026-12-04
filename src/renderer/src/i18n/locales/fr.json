@@ -21469,7 +21469,9 @@
         "loadingBotChats": "Chargement des chats du bot {{name}}…",
         "noMatchingChats": "Aucun chat correspondant",
         "noOtherChats": "Aucun autre chat",
-        "retryChats": "Réessayer"
+        "retryChats": "Réessayer",
+        "permissionReadOnly": "Lecture seule",
+        "permissionReadOnlyDescription": "Utilise le bac à sable en lecture seule sans élévation des autorisations"
       },
       "tool": {
         "result": "Résultat",
@@ -23073,6 +23075,11 @@
         "cancelled": "Réponse annulée",
         "replyingToYouLabel": "Réponse à votre message",
         "replyingToYouName": "Réponse à <name>votre message</name>"
+      },
+      "currentSideChat": {
+        "open": "Nouveau chat parallèle",
+        "pane": "Regrouper les chats parallèles dans un volet séparé",
+        "mark": "btw"
       }
     },
     "tab": {

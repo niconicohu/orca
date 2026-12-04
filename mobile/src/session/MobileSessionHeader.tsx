@@ -131,6 +131,7 @@ export function MobileSessionHeader({
       ref={titleRef}
       title={active.title}
       forked={isForkedChatTab(active.tab)}
+      sideChat={active.tab.type === 'agent-session' && active.tab.sideChat}
       leading={<MobileSessionTabMark row={active} size={16} />}
       subtitle={connectionIssue ? terminalSummary : place}
       status={connectionIssue ? statusDot : null}
