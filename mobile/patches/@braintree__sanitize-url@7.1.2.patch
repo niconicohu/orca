@@ -1,0 +1,17 @@
+diff --git a/dist/index.js b/dist/index.js
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -12,7 +12,12 @@
+     });
+ }
+ function isValidUrl(url) {
+-    return URL.canParse(url);
++    try {
++        new URL(url);
++        return true;
++    } catch {
++        return false;
++    }
+ }
+ function decodeURI(uri) {
+     try {

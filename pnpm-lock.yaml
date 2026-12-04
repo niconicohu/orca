@@ -202,6 +202,9 @@ packageExtensionsChecksum: sha256-TrarseUCmMKP0lVjkfyLP2TAvkGZMZzvzPxjKY48nrY=
 pnpmfileChecksum: sha256-6l6qdgUHKyTLYIQLx/UGfGRnEiFXxIaSlGMgK4mttEw=
 
 patchedDependencies:
+  '@braintree/sanitize-url@7.1.2':
+    hash: d71eb484d4ff5e8b90e1dc74326e3928b7adb8543cd54bc786fccc2400a838d9
+    path: config/patches/@braintree__sanitize-url@7.1.2.patch
   '@radix-ui/react-collapsible@1.1.20': 0a7d7ed8025eb36c149a62238cb71a4eff052e8f159b60414d5946776e134f62
   '@radix-ui/react-menu@2.1.24': a21d18697be25b83f91656d94ba7a64aaaf9eead32e404dacc23297c3363083b
   '@tiptap/extension-list@3.31.3': afc553bf4f7cb888dfcdc30d52b7fed589176fd1987736fd72fd1f4f7173f299
@@ -8523,7 +8526,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.7
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@braintree/sanitize-url@7.1.2': {}
+  '@braintree/sanitize-url@7.1.2(patch_hash=d71eb484d4ff5e8b90e1dc74326e3928b7adb8543cd54bc786fccc2400a838d9)': {}
 
   '@cacheable/memory@2.2.0(@types/keyv@3.1.4)':
     dependencies:
@@ -13606,7 +13609,7 @@ snapshots:
 
   mermaid@11.17.2(patch_hash=eca98bdc7624d4074bc520d90046001ab0fd9e2446da76893b2a91b651430c8c):
     dependencies:
-      '@braintree/sanitize-url': 7.1.2
+      '@braintree/sanitize-url': 7.1.2(patch_hash=d71eb484d4ff5e8b90e1dc74326e3928b7adb8543cd54bc786fccc2400a838d9)
       '@iconify/types': 2.0.0
       '@iconify/utils': 3.1.1
       '@mermaid-js/parser': 1.2.1

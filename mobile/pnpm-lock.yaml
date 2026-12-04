@@ -169,6 +169,9 @@ overrides:
   minimatch@>=7.4.0 <=11.0.7: ^11.0.9
 
 patchedDependencies:
+  '@braintree/sanitize-url@7.1.2':
+    hash: d71eb484d4ff5e8b90e1dc74326e3928b7adb8543cd54bc786fccc2400a838d9
+    path: patches/@braintree__sanitize-url@7.1.2.patch
   '@xterm/addon-webgl@0.20.0-beta.329': 950cfe01a8340b07dc7510a2909f32d9c449542e225cff6f031490b8689c6b8c
   braces@3.0.3: c07bb14cec04bc891e1fe529720444cc9729a25117f9aaf24253cfe3132a34fd
   deepmerge@4.3.1: 5371a4fe16a3e7446d4718575820cf706b1ccafa19d2f5eeea9225df692f07b5
@@ -7722,7 +7725,7 @@ snapshots:
 
   '@bcoe/v8-coverage@0.2.3': {}
 
-  '@braintree/sanitize-url@7.1.2': {}
+  '@braintree/sanitize-url@7.1.2(patch_hash=d71eb484d4ff5e8b90e1dc74326e3928b7adb8543cd54bc786fccc2400a838d9)': {}
 
   '@chevrotain/types@11.1.2': {}
 
@@ -12410,7 +12413,7 @@ snapshots:
 
   mermaid@11.17.2:
     dependencies:
-      '@braintree/sanitize-url': 7.1.2
+      '@braintree/sanitize-url': 7.1.2(patch_hash=d71eb484d4ff5e8b90e1dc74326e3928b7adb8543cd54bc786fccc2400a838d9)
       '@iconify/utils': 3.1.4
       '@mermaid-js/parser': 1.2.1
       '@types/d3': 7.4.3
