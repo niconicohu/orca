@@ -1,113 +1,44 @@
 import '../memory/host-malloc-tunables-claim'
+import '../ipc/pty/host-env/inherited-orca-identity-claim'
+import { parseArgs } from './launch/daemon-command-arguments'
 import { readFileSync } from 'node:fs'
-import { startDaemon, type DaemonHandle } from './daemon-main'
-import { createPtySubprocess } from './pty-subprocess'
-import { warmWindowsConptyOnce } from './windows-conpty-warmup'
-import { warmPwshAvailabilityCache } from '../pwsh'
-import { createDaemonFileLog, createNoopDaemonFileLog } from './daemon-file-log'
-import { PROTOCOL_VERSION } from './types'
-import { detectOwnCgroupScopeUnit, ownFreshDaemonScope } from './daemon-cgroup-scope'
+import { startDaemon, type DaemonHandle } from './server/daemon-main'
+import { createPtySubprocess } from './pty-subprocess/pty-subprocess'
+import { warmWindowsConptyOnce } from './pty-subprocess/windows-conpty-warmup'
+import { shutdownSharedRustPtyHostClient } from '../pty/rust-pty-host/pty-backend'
+import { createDaemonFileLog, createNoopDaemonFileLog } from './observability/daemon-file-log'
+import { PROTOCOL_VERSION } from './protocol/daemon-protocol-version'
+import { detectOwnCgroupScopeUnit, ownFreshDaemonScope } from './process-scopes/daemon-cgroup-scope'
 import {
   DAEMON_EXIT_ENDPOINT_OCCUPIED,
   DaemonEndpointUnavailableError
-} from './daemon-endpoint-ownership'
+} from './endpoint/publication/daemon-endpoint-ownership'
 import {
   prepareMacosTccLoginShell,
   probeMacosLoginSessionAlive
-} from '../providers/macos-tcc-login-shell'
-import { MacosLoginSessionDeathWatch } from './macos-login-session-death-watch'
+} from '../providers/shell-launch/macos/tcc-login-shell'
+import { MacosLoginSessionDeathWatch } from './process-scopes/macos-login-session-death-watch'
 import { readCurrentProcessMacSystemResolverHealth } from '../network/macos-system-resolver-health'
-import { readCurrentDaemonReadyIdentity } from './daemon-ready-identity'
-import { publishDaemonPidFile } from './daemon-spawner'
-import { initializeTerminalScopes } from './terminal-scopes-runtime'
-import { isNativePtyException, uncaughtExceptionLogDetails } from './daemon-native-pty-exception'
-import { startDaemonScopeDeathWatch } from './daemon-scope-death-watch'
+import {
+  readCurrentDaemonReadyIdentity,
+  reportDaemonReady
+} from './endpoint/identity/daemon-ready-identity'
+import { publishDaemonPidFile } from './launch/daemon-spawner'
+import { initializeTerminalScopes } from './process-scopes/terminal-scopes-runtime'
+import {
+  isNativePtyException,
+  uncaughtExceptionLogDetails
+} from './pty-subprocess/daemon-native-pty-exception'
+import { startDaemonScopeDeathWatch } from './process-scopes/daemon-scope-death-watch'
 import { isWindowsProcessTableAvailable } from '../windows/windows-process-table'
-import { leaseAppImageGenerationForCurrentProcess } from '../cli/appimage-generation-lease'
-import { createDaemonShutdownDeadline } from './daemon-shutdown-deadline'
-
-export type ParsedDaemonArgs = {
-  socketPath: string
-  tokenPath: string
-  pidPath?: string
-  launchNonce?: string
-  entryPath?: string
-  appVersion?: string
-  spawnerExecPath?: string
-  /** GUI-spawned daemons only — headless serve/SSH daemons must survive session loss. */
-  loginSessionWatch?: boolean
-  freshDaemonScope?: boolean
-  logFilePath?: string
-}
-
-export function parseArgs(argv: string[]): ParsedDaemonArgs {
-  let socketPath = ''
-  let tokenPath = ''
-  let logFilePath = ''
-  let pidPath = ''
-  let launchNonce = ''
-  let entryPath = ''
-  let appVersion = ''
-  let spawnerExecPath = ''
-  let loginSessionWatch = false
-  let freshDaemonScope = false
-
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--socket' && argv[i + 1]) {
-      socketPath = argv[i + 1]
-      i++
-    } else if (argv[i] === '--token' && argv[i + 1]) {
-      tokenPath = argv[i + 1]
-      i++
-    } else if (argv[i] === '--log-file' && argv[i + 1]) {
-      logFilePath = argv[i + 1]
-      i++
-    } else if (argv[i] === '--pid-record' && argv[i + 1]) {
-      pidPath = argv[i + 1]
-      i++
-    } else if (argv[i] === '--launch-nonce' && argv[i + 1]) {
-      launchNonce = argv[i + 1]
-      i++
-    } else if (argv[i] === '--entry-path' && argv[i + 1]) {
-      entryPath = argv[i + 1]
-      i++
-    } else if (argv[i] === '--app-version' && argv[i + 1]) {
-      appVersion = argv[i + 1]
-      i++
-    } else if (argv[i] === '--spawner-exec-path' && argv[i + 1]) {
-      spawnerExecPath = argv[i + 1]
-      i++
-    } else if (argv[i] === '--login-session-watch') {
-      loginSessionWatch = true
-    } else if (argv[i] === '--fresh-daemon-scope') {
-      freshDaemonScope = true
-    }
-  }
-
-  if (!socketPath || !tokenPath) {
-    throw new Error('Usage: daemon-entry --socket <path> --token <path> [--log-file <path>]')
-  }
-
-  if ((pidPath && !launchNonce) || (!pidPath && launchNonce)) {
-    throw new Error('Daemon PID record path and launch nonce must be provided together')
-  }
-
-  return {
-    socketPath,
-    tokenPath,
-    ...(pidPath ? { pidPath, launchNonce } : {}),
-    ...(entryPath ? { entryPath } : {}),
-    ...(appVersion ? { appVersion } : {}),
-    ...(spawnerExecPath ? { spawnerExecPath } : {}),
-    ...(loginSessionWatch ? { loginSessionWatch } : {}),
-    ...(freshDaemonScope ? { freshDaemonScope } : {}),
-    ...(logFilePath ? { logFilePath } : {})
-  }
-}
+import { leaseAppImageGenerationForCurrentProcess } from '../cli/appimage/appimage-generation-lease'
+import { createDaemonShutdownDeadline } from './launch/daemon-shutdown-deadline'
+import { setDaemonProcessName } from './daemon-process-name'
 
 async function main(): Promise<void> {
   // The parent closes startup stderr after readiness; later EPIPE errors must not kill the daemon.
   process.stderr.on('error', () => {})
+  setDaemonProcessName()
 
   const {
     socketPath,
@@ -134,8 +65,6 @@ async function main(): Promise<void> {
     daemonLog.log(event, details)
   const processCeiling = initializeTerminalScopes(daemonScope, log)
   startDaemonScopeDeathWatch({ daemonScope, log })
-  void warmPwshAvailabilityCache()
-
   // Detached stderr is unavailable; retain TCC preflight failures in diagnostic logs.
   const runMacosLoginPreflight = async (): Promise<void> => {
     const outcome = await prepareMacosTccLoginShell()
@@ -184,6 +113,7 @@ async function main(): Promise<void> {
         await daemon.shutdown()
         daemon = null
       }
+      await shutdownSharedRustPtyHostClient()
     } catch (err) {
       daemonLog.log('shutdown-error', { message: (err as Error)?.message })
     } finally {
@@ -251,6 +181,11 @@ async function main(): Promise<void> {
   daemon = await startDaemon({
     socketPath,
     tokenPath,
+    providerSpawn:
+      process.platform === 'darwin' &&
+      process.ppid === 1 &&
+      process.env.ORCA_PROVIDER_HOST === '1' &&
+      process.execPath.endsWith('/Orca Agents.app/Contents/MacOS/Orca Agents'),
     ...(pidPath ? { pidPath } : {}),
     ...(launchNonce ? { launchNonce } : {}),
     ...(pidPath ? { startedAtMs } : {}),
@@ -291,23 +226,21 @@ async function main(): Promise<void> {
           : {})
       }),
     onIdleShutdown: () => {
+      shutdownDeadline.cancel()
       deathWatch?.stop()
       shuttingDown = true
       daemonLog.log('shutdown', { reason: 'idle' })
-      process.exit(0)
+      void shutdownSharedRustPtyHostClient().finally(() => process.exit(0))
     },
     onRpcShutdown: () => {
       shutdownDeadline.cancel()
-      process.exit(0)
+      void shutdownSharedRustPtyHostClient().finally(() => process.exit(0))
     },
     onShutdownRequested: beginShutdown
   })
   deathWatch?.start()
 
-  if (process.send) {
-    process.send({ type: 'ready', ...readyIdentity })
-  }
-  daemonLog.log('ready')
+  reportDaemonReady(readyIdentity, daemonLog)
 
   warmWindowsConptyOnce()
   // Log native-addon availability without stderr and pay dlopen cost before the first teardown.

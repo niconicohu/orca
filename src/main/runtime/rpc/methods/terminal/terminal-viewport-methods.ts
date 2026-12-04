@@ -1,18 +1,21 @@
 import { defineMethod } from '../../core'
-import { TerminalHandle } from '../../../../../shared/rpc-contract/terminal-unary-params'
+import { TerminalHandle } from '../../../../../shared/rpc-contract/terminal/terminal-unary-params'
 import {
   TerminalSetAutoRestoreFit,
   TerminalSetDisplayMode,
   TerminalUnsubscribe,
   TerminalUpdateViewport
-} from '../../../../../shared/rpc-contract/terminal-viewport-schemas-params'
+} from '../../../../../shared/rpc-contract/terminal/terminal-viewport-schemas-params'
 import { updateViewportForClient } from './terminal-viewport-update'
-import { TerminalGetAutoRestoreFitParams } from '../../../../../shared/rpc-contract/terminal-viewport-methods-params'
+import { TerminalGetAutoRestoreFitParams } from '../../../../../shared/rpc-contract/terminal/terminal-viewport-methods-params'
+import { TerminalAckOutput } from '../../../../../shared/rpc-contract/terminal/terminal-stream-params'
+import { acknowledgeTerminalStreamOutput } from './terminal-stream-tokens'
 
 export const TERMINAL_VIEWPORT_METHODS_BEFORE_STREAMS = [
   defineMethod({
     name: 'terminal.setDisplayMode',
     permission: 'workspace',
+    share: 'not-shared',
     params: TerminalSetDisplayMode,
     handler: async (params, { runtime }) => {
       // Reject stale handles before changing the wrong PTY's display mode or viewport (#7718).
@@ -35,6 +38,7 @@ export const TERMINAL_VIEWPORT_METHODS_BEFORE_STREAMS = [
   defineMethod({
     name: 'terminal.restoreFit',
     permission: 'workspace',
+    share: 'not-shared',
     params: TerminalHandle,
     handler: async (params, { runtime }) => {
       // Reject stale handles before reclaiming the wrong PTY to desktop size (#7718).
@@ -48,6 +52,7 @@ export const TERMINAL_VIEWPORT_METHODS_BEFORE_STREAMS = [
   defineMethod({
     name: 'terminal.getDisplayMode',
     permission: 'workspace',
+    share: 'not-shared',
     params: TerminalHandle,
     handler: async (params, { runtime }) => {
       const leaf = runtime.resolveLeafForHandle(params.terminal)
@@ -59,6 +64,7 @@ export const TERMINAL_VIEWPORT_METHODS_BEFORE_STREAMS = [
   defineMethod({
     name: 'terminal.updateViewport',
     permission: 'workspace',
+    share: 'not-shared',
     params: TerminalUpdateViewport,
     handler: async (params, { runtime }) => {
       // Reject stale handles before writing the wrong PTY's viewport (#7718).
@@ -86,6 +92,7 @@ export const TERMINAL_VIEWPORT_METHODS_AFTER_STREAMS = [
   defineMethod({
     name: 'terminal.unsubscribe',
     permission: 'workspace',
+    share: 'not-shared',
     params: TerminalUnsubscribe,
     handler: async (params, { runtime, connectionId, subscriptionRegistrationVersion }) => {
       if (params.requestId !== undefined) {
@@ -115,6 +122,7 @@ export const TERMINAL_VIEWPORT_METHODS_AFTER_STREAMS = [
   defineMethod({
     name: 'terminal.getAutoRestoreFit',
     permission: 'workspace',
+    share: 'not-shared',
     params: TerminalGetAutoRestoreFitParams,
     handler: async (_params, { runtime }) => ({
       ms: runtime.getMobileAutoRestoreFitMs()
@@ -123,9 +131,20 @@ export const TERMINAL_VIEWPORT_METHODS_AFTER_STREAMS = [
   defineMethod({
     name: 'terminal.setAutoRestoreFit',
     permission: 'workspace',
+    share: 'not-shared',
     params: TerminalSetAutoRestoreFit,
     handler: async (params, { runtime }) => ({
       ms: runtime.setMobileAutoRestoreFitMs(params.ms)
+    })
+  }),
+  defineMethod({
+    name: 'terminal.ackOutput',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: TerminalAckOutput,
+    // Late acks for an ended stream are normal; report them instead of failing the request.
+    handler: async (params, { pairedDeviceId }) => ({
+      credited: acknowledgeTerminalStreamOutput(params.streamToken, pairedDeviceId, params.units)
     })
   })
 ]

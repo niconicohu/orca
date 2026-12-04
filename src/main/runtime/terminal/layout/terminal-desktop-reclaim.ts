@@ -1,8 +1,9 @@
 import { OrcaRuntimeWithMobileTookFloor } from './mobile-terminal-activity'
-import {
-  MOBILE_AUTO_RESTORE_FIT_MAX_MS,
-  MOBILE_AUTO_RESTORE_FIT_MIN_MS
-} from '../../orca-runtime-postlude'
+
+// Finite holds must exceed legacy 300ms debounce and cannot exceed one hour.
+const MOBILE_AUTO_RESTORE_FIT_MIN_MS = 5_000
+
+const MOBILE_AUTO_RESTORE_FIT_MAX_MS = 60 * 60 * 1000
 
 export abstract class OrcaRuntimeWithReclaimTerminalForDesktop extends OrcaRuntimeWithMobileTookFloor {
   abstract isMobileSubscriberActive(ptyId: string): boolean
@@ -85,7 +86,9 @@ export abstract class OrcaRuntimeWithReclaimTerminalForDesktop extends OrcaRunti
     this.setDriver(ptyId, { kind: 'desktop' })
     if (this.terminalFitOverrides.has(ptyId)) {
       this.terminalFitOverrides.delete(ptyId)
-      this.notifier?.terminalFitOverrideChanged(ptyId, 'desktop-fit', 0, 0)
+      if (this.isOwnerPtyId(ptyId)) {
+        this.notifier?.terminalFitOverrideChanged(ptyId, 'desktop-fit', 0, 0)
+      }
       this.notifyFitOverrideListeners(ptyId, 'desktop-fit', 0, 0)
     }
   }

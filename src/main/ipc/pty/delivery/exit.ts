@@ -7,9 +7,11 @@ import {
 } from './visibility-state'
 import { allocatePtyLifecycleSequence } from '../host-env/types'
 import { makePtyDataPayload, sendPtyDataToRenderer } from './payload'
+import { makeDroppedOutputPayload } from './pending'
 import { getRendererInFlightCharsForPty } from './accounting'
 import { clearFlushTimerIfIdle } from './flush'
 import type { PtyIpcSession } from '../session'
+import { windowHearsPty } from '../../../runtime/client/events/window-relay-guard'
 
 export function rememberSyntheticKillExit(
   session: PtyIpcSession,
@@ -86,11 +88,7 @@ function preparePtyExitForRenderer(
     if (remaining) {
       if (remaining.droppedOutput === true) {
         // Preserve the drop flag even when only salvaged query bytes remain.
-        sendPtyDataToRenderer(session, payload.id, {
-          id: payload.id,
-          data: remaining.data,
-          droppedOutput: true
-        })
+        sendPtyDataToRenderer(session, payload.id, makeDroppedOutputPayload(payload.id, remaining))
       } else {
         sendPtyDataToRenderer(
           session,
@@ -102,7 +100,7 @@ function preparePtyExitForRenderer(
             remaining.containsBackgroundOutput,
             remaining.rawLength,
             remaining.transformed,
-            remaining.gapEscapeState
+            remaining.startEscapeBoundary
           )
         )
       }
@@ -163,6 +161,9 @@ export function sendPtyExitToRenderer(
   payload: { id: string; code: number; incarnationId?: string }
 ): void {
   session.options?.onPtyExit?.(payload.id, allocatePtyLifecycleSequence())
+  if (!windowHearsPty(payload.id)) {
+    return
+  }
   const release = preparePtyExitForRenderer(session, payload)
   if (!release) {
     return
@@ -175,7 +176,7 @@ export function sendPtyExitToRenderer(
 }
 
 export function sendPtySpawnedToRenderer(session: PtyIpcSession, id: string): void {
-  if (session.mainWindow && !session.mainWindow.isDestroyed()) {
+  if (session.mainWindow && !session.mainWindow.isDestroyed() && windowHearsPty(id)) {
     session.mainWindow.webContents.send('pty:spawned', {
       id,
       incarnationId: ptyIncarnationById.get(id),
